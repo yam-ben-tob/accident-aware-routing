@@ -77,7 +77,10 @@ async def _call_gemini(prompt: str) -> Any:
     )
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"},
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "maxOutputTokens": settings.gemini_max_output_tokens,
+        },
     }
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:

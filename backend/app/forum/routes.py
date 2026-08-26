@@ -384,6 +384,14 @@ async def list_posts(
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, {"offset", "limit", "hazard_type"})
     viewer_id = int(user["id"])
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        viewer_id,
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             rows = (
@@ -459,6 +467,13 @@ async def list_posts_nearby(
             detail="bbox span exceeds the supported maximum",
         )
     viewer_id = int(user["id"])
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        viewer_id,
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             rows = (
@@ -515,6 +530,14 @@ async def get_post(
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, set())
     viewer_id = int(user["id"])
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        viewer_id,
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             row = (
@@ -757,6 +780,14 @@ async def list_comments(
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, {"offset", "limit"})
     viewer_id = int(user["id"])
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        viewer_id,
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             await _get_active_post_or_404(connection, post_id)
@@ -1077,7 +1108,17 @@ async def vote_on_comment(
 
 
 @router.get("/me/dashboard", response_model=DashboardSummary)
-async def get_my_dashboard(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+async def get_my_dashboard(
+    request: Request, user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, Any]:
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        int(user["id"]),
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             row = (
@@ -1270,9 +1311,18 @@ async def upload_comment_media(
 
 
 @router.get("/media/{media_id}")
-async def get_media(media_id: UUID, user: dict[str, Any] = Depends(get_current_user)) -> Response:
+async def get_media(
+    media_id: UUID, request: Request, user: dict[str, Any] = Depends(get_current_user)
+) -> Response:
     settings = get_settings()
     viewer_id = int(user["id"])
+    await enforce_action_rate_limit(
+        "forum-read",
+        request,
+        viewer_id,
+        user_limit=settings.forum_read_user_rate_limit,
+        ip_limit=settings.forum_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             row = (
@@ -1310,12 +1360,20 @@ async def get_media(media_id: UUID, user: dict[str, Any] = Depends(get_current_u
 
 @router.get("/activity/stream")
 async def stream_forum_activity(
-    request: Request, _: dict[str, Any] = Depends(get_current_user)
+    request: Request, user: dict[str, Any] = Depends(get_current_user)
 ) -> StreamingResponse:
     """Broadcasts new-post/new-comment/vote-changed events to every connected viewer, so the
     feed and an open report's comments update live instead of requiring a manual refresh.
     Mirrors app/notifications/routes.py's per-user stream, but on the single shared
     FORUM_ACTIVITY_CHANNEL rather than a recipient-scoped one."""
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "forum-stream-connect",
+        request,
+        int(user["id"]),
+        user_limit=settings.forum_stream_connect_user_rate_limit,
+        ip_limit=settings.forum_stream_connect_ip_rate_limit,
+    )
 
     async def event_generator() -> AsyncIterator[str]:
         redis = Redis.from_url(str(get_settings().redis_url), decode_responses=True)

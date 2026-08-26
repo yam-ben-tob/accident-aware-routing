@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     login_rate_limit: int = Field(default=10, ge=1, le=100)
     account_mutation_user_rate_limit: int = Field(default=20, ge=1, le=1000)
     account_mutation_ip_rate_limit: int = Field(default=60, ge=1, le=5000)
+    account_read_user_rate_limit: int = Field(default=60, ge=1, le=1000)
+    account_read_ip_rate_limit: int = Field(default=180, ge=1, le=5000)
     request_body_max_bytes: int = Field(default=16_384, ge=1024, le=1_048_576)
     request_query_max_bytes: int = Field(default=1024, ge=64, le=16_384)
     route_protection_window_seconds: int = Field(default=60, ge=1, le=3600)
@@ -43,6 +45,8 @@ class Settings(BaseSettings):
     history_mutation_ip_rate_limit: int = Field(default=60, ge=1, le=5000)
     route_reroute_user_rate_limit: int = Field(default=20, ge=1, le=1000)
     route_reroute_ip_rate_limit: int = Field(default=60, ge=1, le=5000)
+    route_history_read_user_rate_limit: int = Field(default=120, ge=1, le=10_000)
+    route_history_read_ip_rate_limit: int = Field(default=300, ge=1, le=20_000)
     route_reroute_retry_timeout_seconds: float = Field(default=2.0, gt=0.0, le=10.0)
     route_reroute_db_pool_min_size: int = Field(default=1, ge=1, le=20)
     route_reroute_db_pool_max_size: int = Field(default=10, ge=1, le=100)
@@ -100,6 +104,10 @@ class Settings(BaseSettings):
     forum_vote_ip_rate_limit: int = Field(default=180, ge=1, le=10_000)
     forum_mutation_user_rate_limit: int = Field(default=20, ge=1, le=1000)
     forum_mutation_ip_rate_limit: int = Field(default=60, ge=1, le=5000)
+    forum_read_user_rate_limit: int = Field(default=120, ge=1, le=2000)
+    forum_read_ip_rate_limit: int = Field(default=300, ge=1, le=10_000)
+    forum_stream_connect_user_rate_limit: int = Field(default=10, ge=1, le=500)
+    forum_stream_connect_ip_rate_limit: int = Field(default=30, ge=1, le=2000)
     forum_media_storage_path: Path = Field(default=Path("/data/forum-media"))
     forum_media_max_image_bytes: int = Field(default=5_000_000, ge=1024, le=50_000_000)
     forum_media_max_video_bytes: int = Field(default=25_000_000, ge=1024, le=200_000_000)
@@ -114,12 +122,15 @@ class Settings(BaseSettings):
     dm_protection_window_seconds: int = Field(default=60, ge=1, le=3600)
     dm_send_user_rate_limit: int = Field(default=20, ge=1, le=1000)
     dm_send_ip_rate_limit: int = Field(default=60, ge=1, le=5000)
+    dm_read_user_rate_limit: int = Field(default=120, ge=1, le=2000)
+    dm_read_ip_rate_limit: int = Field(default=300, ge=1, le=10_000)
     gemini_api_key: str | None = Field(default=None)
     gemini_base_url: HttpUrl = Field(
         default=HttpUrl("https://generativelanguage.googleapis.com")
     )
     gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1, max_length=100)
     gemini_request_timeout_seconds: float = Field(default=10.0, gt=0.0, le=30.0)
+    gemini_max_output_tokens: int = Field(default=2048, ge=1, le=8192)
     llm_worker_concurrency: int = Field(default=2, ge=1, le=32)
     llm_fast_queue_max_estimated_ms: int = Field(default=4000, ge=100, le=60_000)
     llm_dedup_lookback_days: int = Field(default=14, ge=1, le=365)
@@ -196,6 +207,16 @@ class Settings(BaseSettings):
             raise ValueError("forum media upload per-user limit cannot exceed the per-IP limit")
         if self.dm_send_user_rate_limit > self.dm_send_ip_rate_limit:
             raise ValueError("DM send per-user limit cannot exceed the per-IP limit")
+        if self.route_history_read_user_rate_limit > self.route_history_read_ip_rate_limit:
+            raise ValueError("route history read per-user limit cannot exceed the per-IP limit")
+        if self.account_read_user_rate_limit > self.account_read_ip_rate_limit:
+            raise ValueError("account read per-user limit cannot exceed the per-IP limit")
+        if self.forum_read_user_rate_limit > self.forum_read_ip_rate_limit:
+            raise ValueError("forum read per-user limit cannot exceed the per-IP limit")
+        if self.forum_stream_connect_user_rate_limit > self.forum_stream_connect_ip_rate_limit:
+            raise ValueError("forum stream connect per-user limit cannot exceed the per-IP limit")
+        if self.dm_read_user_rate_limit > self.dm_read_ip_rate_limit:
+            raise ValueError("DM read per-user limit cannot exceed the per-IP limit")
         return self
 
 

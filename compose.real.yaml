@@ -24,6 +24,29 @@ services:
       - caddy_config:/config
     restart: unless-stopped
 
+  # Only the real deployment's Postgres volume holds actual user data worth
+  # protecting, so this backup job is added here rather than in the base
+  # compose.yaml used by local dev and the test stack.
+  db-backup:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BACKUP_INTERVAL_SECONDS: ${DB_BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETENTION_DAYS: ${DB_BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./scripts/backup_postgres.sh:/backup_postgres.sh:ro
+      - postgres_backups:/backups
+    entrypoint: ["/bin/sh", "/backup_postgres.sh"]
+    restart: unless-stopped
+
 volumes:
   caddy_data:
   caddy_config:
+  postgres_backups:

@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_engine
 
@@ -12,6 +13,14 @@ router = APIRouter()
 
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 2000
+
+
+def _service_unavailable(detail: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=detail,
+        headers={"Retry-After": "5"},
+    )
 
 
 def _parse_bbox(bbox: str) -> tuple[float, float, float, float]:
@@ -72,19 +81,22 @@ async def list_corridors(
         LIMIT :query_limit
         """
     )
-    async with get_engine().begin() as conn:
-        rows = (
-            await conn.execute(
-                sql,
-                {
-                    "min_lon": min_lon,
-                    "min_lat": min_lat,
-                    "max_lon": max_lon,
-                    "max_lat": max_lat,
-                    "query_limit": limit + 1,
-                },
-            )
-        ).mappings().all()
+    try:
+        async with get_engine().begin() as conn:
+            rows = (
+                await conn.execute(
+                    sql,
+                    {
+                        "min_lon": min_lon,
+                        "min_lat": min_lat,
+                        "max_lon": max_lon,
+                        "max_lat": max_lat,
+                        "query_limit": limit + 1,
+                    },
+                )
+            ).mappings().all()
+    except SQLAlchemyError as exc:
+        raise _service_unavailable("The canonical-network service is temporarily unavailable.") from exc
 
     truncated = len(rows) > limit
     rows = rows[:limit]
@@ -135,16 +147,19 @@ async def get_corridor(corridor_id: str) -> dict[str, Any]:
         ORDER BY official_segment_id
         """
     )
-    async with get_engine().begin() as conn:
-        row = (await conn.execute(sql, {"corridor_id": corridor_id})).mappings().first()
-        if row is None:
-            raise HTTPException(status_code=404, detail=f"Unknown corridor_id '{corridor_id}'.")
-        links = [
-            dict(link)
-            for link in (
-                await conn.execute(links_sql, {"corridor_id": corridor_id})
-            ).mappings().all()
-        ]
+    try:
+        async with get_engine().begin() as conn:
+            row = (await conn.execute(sql, {"corridor_id": corridor_id})).mappings().first()
+            if row is None:
+                raise HTTPException(status_code=404, detail=f"Unknown corridor_id '{corridor_id}'.")
+            links = [
+                dict(link)
+                for link in (
+                    await conn.execute(links_sql, {"corridor_id": corridor_id})
+                ).mappings().all()
+            ]
+    except SQLAlchemyError as exc:
+        raise _service_unavailable("The canonical-network service is temporarily unavailable.") from exc
 
     result = dict(row)
     result["geometry"] = json.loads(result.pop("geometry_geojson"))
@@ -214,8 +229,11 @@ async def list_accidents(
         LIMIT :query_limit
         """
     )
-    async with get_engine().begin() as conn:
-        rows = (await conn.execute(sql, params)).mappings().all()
+    try:
+        async with get_engine().begin() as conn:
+            rows = (await conn.execute(sql, params)).mappings().all()
+    except SQLAlchemyError as exc:
+        raise _service_unavailable("The accident-attribution service is temporarily unavailable.") from exc
 
     truncated = len(rows) > limit
     rows = rows[:limit]
@@ -265,8 +283,11 @@ async def get_accident(accident_id: str) -> dict[str, Any]:
         WHERE accident_id = :accident_id
         """
     )
-    async with get_engine().begin() as conn:
-        row = (await conn.execute(sql, {"accident_id": accident_id})).mappings().first()
+    try:
+        async with get_engine().begin() as conn:
+            row = (await conn.execute(sql, {"accident_id": accident_id})).mappings().first()
+    except SQLAlchemyError as exc:
+        raise _service_unavailable("The accident-attribution service is temporarily unavailable.") from exc
     if row is None:
         raise HTTPException(status_code=404, detail=f"Unknown accident_id '{accident_id}'.")
 
@@ -324,8 +345,11 @@ async def get_accident(accident_id: str) -> dict[str, Any]:
 @router.get("/api/accident-attribution/summary")
 async def accident_attribution_summary() -> dict[str, Any]:
     sql = text("SELECT * FROM accident_attribution.accident_attribution_summary LIMIT 1")
-    async with get_engine().begin() as conn:
-        row = (await conn.execute(sql)).mappings().first()
+    try:
+        async with get_engine().begin() as conn:
+            row = (await conn.execute(sql)).mappings().first()
+    except SQLAlchemyError as exc:
+        raise _service_unavailable("The accident-attribution service is temporarily unavailable.") from exc
     if row is None:
         raise HTTPException(status_code=404, detail="Accident attribution summary table is empty.")
 

@@ -180,7 +180,17 @@ async def logout(request: Request, user: dict[str, Any] = Depends(get_current_us
 
 
 @router.get("/me", response_model=UserProfile)
-async def get_me(response: Response, user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+async def get_me(
+    request: Request, response: Response, user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, Any]:
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "account-read",
+        request,
+        int(user["id"]),
+        user_limit=settings.account_read_user_rate_limit,
+        ip_limit=settings.account_read_ip_rate_limit,
+    )
     prevent_session_caching(response)
     return user
 

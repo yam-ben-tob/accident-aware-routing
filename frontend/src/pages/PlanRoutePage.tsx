@@ -41,6 +41,11 @@ export default function PlanRoutePage(props: PlanRoutePageProps): JSX.Element {
   const [routeStatus, setRouteStatus] = useState<"empty" | "submitting" | "polling" | "completed" | "failed">(initialJobId ? "polling" : "empty");
   const [routeError, setRouteError] = useState<string | null>(null);
   const pollAttempt = useRef(0);
+  // routeStatus is a React state value: two click events dispatched before the
+  // re-render commits both still see the pre-click value, so it cannot block a
+  // truly rapid double-click on its own. This ref updates synchronously and is
+  // the real guard; routeStatus still drives the disabled/label UI.
+  const submitLocked = useRef(false);
 
   useEffect(() => {
     if (!jobId) return;
@@ -110,7 +115,8 @@ export default function PlanRoutePage(props: PlanRoutePageProps): JSX.Element {
   }
 
   async function submitRoute(payload: SubmitRouteJobRequest) {
-    if (routeStatus === "submitting" || routeStatus === "polling") return;
+    if (submitLocked.current || routeStatus === "submitting" || routeStatus === "polling") return;
+    submitLocked.current = true;
     setRouteStatus("submitting");
     setRouteError(null);
     try {
@@ -120,6 +126,8 @@ export default function PlanRoutePage(props: PlanRoutePageProps): JSX.Element {
     } catch (err) {
       setRouteStatus("failed");
       setRouteError(err instanceof Error ? err.message : "Could not submit route job.");
+    } finally {
+      submitLocked.current = false;
     }
   }
 
@@ -166,7 +174,8 @@ export default function PlanRoutePage(props: PlanRoutePageProps): JSX.Element {
   }
 
   async function runAgain(historyJobId: string) {
-    if (routeStatus === "submitting" || routeStatus === "polling") return;
+    if (submitLocked.current || routeStatus === "submitting" || routeStatus === "polling") return;
+    submitLocked.current = true;
     setRouteStatus("submitting");
     try {
       const accepted = await runRouteHistoryAgain(historyJobId, createIdempotencyKey());
@@ -174,6 +183,8 @@ export default function PlanRoutePage(props: PlanRoutePageProps): JSX.Element {
     } catch (err) {
       setRouteStatus("failed");
       setRouteError(err instanceof Error ? err.message : "Could not run saved route again.");
+    } finally {
+      submitLocked.current = false;
     }
   }
 

@@ -235,6 +235,14 @@ async def get_conversation(
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, {"offset", "limit"})
     viewer_id = int(user["id"])
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "dm-read",
+        request,
+        viewer_id,
+        user_limit=settings.dm_read_user_rate_limit,
+        ip_limit=settings.dm_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             other = (
@@ -298,6 +306,14 @@ async def list_conversations(
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, {"offset", "limit"})
     viewer_id = int(user["id"])
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "dm-read",
+        request,
+        viewer_id,
+        user_limit=settings.dm_read_user_rate_limit,
+        ip_limit=settings.dm_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             rows = (

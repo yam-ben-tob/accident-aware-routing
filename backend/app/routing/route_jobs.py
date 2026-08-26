@@ -520,6 +520,14 @@ async def list_route_history(
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, {"offset", "limit"})
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "route-history-read",
+        request,
+        int(user["id"]),
+        user_limit=settings.route_history_read_user_rate_limit,
+        ip_limit=settings.route_history_read_ip_rate_limit,
+    )
     try:
         async with get_engine().begin() as connection:
             rows = (
@@ -611,6 +619,14 @@ async def get_route_history_entry(
     user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     reject_unexpected_query_parameters(request, set())
+    settings = get_settings()
+    await enforce_action_rate_limit(
+        "route-history-read",
+        request,
+        int(user["id"]),
+        user_limit=settings.route_history_read_user_rate_limit,
+        ip_limit=settings.route_history_read_ip_rate_limit,
+    )
     response = await _owned_completed_history_row(job_id, user["id"])
     response["failure"] = None
     response["llm_explanation"] = (response["result"] or {}).get("llm_explanation")
