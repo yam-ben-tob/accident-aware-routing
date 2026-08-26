@@ -527,6 +527,7 @@ async def list_route_history(
         int(user["id"]),
         user_limit=settings.route_history_read_user_rate_limit,
         ip_limit=settings.route_history_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -626,6 +627,7 @@ async def get_route_history_entry(
         int(user["id"]),
         user_limit=settings.route_history_read_user_rate_limit,
         ip_limit=settings.route_history_read_ip_rate_limit,
+        fail_open=True,
     )
     response = await _owned_completed_history_row(job_id, user["id"])
     response["failure"] = None

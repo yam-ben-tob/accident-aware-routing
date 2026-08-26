@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from typing import Any
 
@@ -10,6 +11,8 @@ from redis.exceptions import RedisError
 
 from app.config import get_settings
 from app.redis_client import get_redis
+
+logger = logging.getLogger(__name__)
 
 CAPACITY_GLOBAL_KEY = "route-capacity:global"
 CAPACITY_USERS_KEY = "route-capacity:users"
@@ -94,6 +97,7 @@ async def enforce_action_rate_limit(
     *,
     user_limit: int,
     ip_limit: int,
+    fail_open: bool = False,
 ) -> None:
     settings = get_settings()
     keys = [
@@ -118,6 +122,11 @@ async def enforce_action_rate_limit(
             continue
     if counts is None:
         assert last_error is not None
+        if fail_open:
+            # Reads are bounded/cheap already (pagination caps, owner-scoped queries), so an
+            # infra blip shouldn't take them down too - only mutations need to fail closed.
+            logger.warning("rate limit check for %r unavailable, allowing read through", action)
+            return
         raise protection_unavailable("Request protection is temporarily unavailable.") from last_error
     if counts[0] > user_limit or counts[1] > ip_limit:
         raise HTTPException(

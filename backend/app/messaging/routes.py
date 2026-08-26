@@ -242,6 +242,7 @@ async def get_conversation(
         viewer_id,
         user_limit=settings.dm_read_user_rate_limit,
         ip_limit=settings.dm_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -313,6 +314,7 @@ async def list_conversations(
         viewer_id,
         user_limit=settings.dm_read_user_rate_limit,
         ip_limit=settings.dm_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:

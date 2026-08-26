@@ -190,6 +190,7 @@ async def get_me(
         int(user["id"]),
         user_limit=settings.account_read_user_rate_limit,
         ip_limit=settings.account_read_ip_rate_limit,
+        fail_open=True,
     )
     prevent_session_caching(response)
     return user

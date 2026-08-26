@@ -391,6 +391,7 @@ async def list_posts(
         viewer_id,
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -473,6 +474,7 @@ async def list_posts_nearby(
         viewer_id,
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -537,6 +539,7 @@ async def get_post(
         viewer_id,
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -787,6 +790,7 @@ async def list_comments(
         viewer_id,
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -1118,6 +1122,7 @@ async def get_my_dashboard(
         int(user["id"]),
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
@@ -1322,6 +1327,7 @@ async def get_media(
         viewer_id,
         user_limit=settings.forum_read_user_rate_limit,
         ip_limit=settings.forum_read_ip_rate_limit,
+        fail_open=True,
     )
     try:
         async with get_engine().begin() as connection:
