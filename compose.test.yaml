@@ -64,6 +64,16 @@ services:
       GEOCODER_IP_RATE_LIMIT: "8"
       ROUTE_REROUTE_USER_RATE_LIMIT: "3"
       ROUTE_REROUTE_IP_RATE_LIMIT: "10"
+      # Route-poll's real production default (120/user, 300/IP per 60s) is tight enough that
+      # test_route_job_stack.py's ~11 tests - several of which poll a job to completion in a
+      # tight 0.1s loop, all sharing this one IP since every test hits the same container -
+      # can cumulatively exhaust the per-IP bucket within the file's own ~48s runtime, failing
+      # an unrelated later test with a 429 instead of the 200 it expects. The dedicated tight
+      # limit already lives on abuse-api (ROUTE_POLL_USER_RATE_LIMIT=2) specifically to prove
+      # the 429 behavior - this shared api service just needs enough headroom for legitimate
+      # polling across many happy-path tests.
+      ROUTE_POLL_USER_RATE_LIMIT: "1000"
+      ROUTE_POLL_IP_RATE_LIMIT: "2000"
 
   worker:
     volumes: !reset []
