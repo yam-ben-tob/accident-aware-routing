@@ -479,30 +479,31 @@ without manual refresh — WebSocket or SSE from the web gateway.
 - [x] `POST /api/route` end-to-end with auth - verified with a real geocoded Hebrew address pair (דיזנגוף 100 תל אביב → כיכר רבין). **No rate limiting yet** (was "with the queue" in the original plan - there's no queue yet either, requests are synchronous; fine for now, revisit under Phase 3's job-queue work).
 - [x] Frontend: "Plan a Route" page (`frontend/src/pages/PlanRoutePage.tsx`) - now the default/first page, with the 2 explorer pages still present as secondary tabs. Sign in/sign up, address search with disambiguation, map showing the chosen route vs. alternatives, and the stats/explanation panel.
 - [ ] Manual hand-calculated sanity check on 2-3 routes vs. Waze (from TA feedback, cheap to do now while the math is fresh) - still open.
-- [ ] 5-minute presentation deck - still open, but the live demo material now exists: sign up, plan a route, see the risk-aware pick.
+- [x] 5-minute presentation deck - delivered at the 2026-07-16 class presentation (`presentation/Context_Aware_Safe_Routing_Presentation.pptx`, script in `presentation/תסריט_הצגה.md`).
 
 ### Phase 2 — Jul 16 → Aug 2
-- [ ] Long-term memory: preference storage (tolls/highways) wired into Worker B's cost function.
-- [ ] Hazard-reporting forum: posts (text/image/video), anonymity toggle, comments, upvote/downvote, profile dashboard.
-- [ ] Cold-seeding script: fake users + historical hazard reports + comment threads.
+- [x] Long-term memory: preference storage (driving_experience, vehicle_type, avoid_tolls,
+      avoid_highways, safety_preference) wired into Worker B's cost function — see §4.2 above.
+- [x] Hazard-reporting forum: posts (text/image/video), anonymity toggle, comments, upvote/downvote, profile dashboard — see `docs/FORUM_FEATURE_PRD.md`/`forum-feature-tickets.md`.
+- [x] Cold-seeding script: fake users + historical hazard reports + comment threads — `backend/app/seed_forum_demo_data.py` (6 seed accounts, 9 posts across all 7 hazard types, 11 comments, 24 votes), idempotent, runs on every `initialize` container start.
 - [x] Rate limiting + file-size caps on all forum/media endpoints, including edit/delete (not
       just create/vote) and account mutation (logout, profile update) — see
       `docs/forum-feature-tickets.md` ticket 6.
-- [ ] Start unit + integration tests alongside each feature as it's built (not after).
+- [x] Start unit + integration tests alongside each feature as it's built (not after) — the full test suite (unit/integration/system/stress/security) is comprehensive and passes via `scripts/run_grading_validation.sh`, confirmed via a real `grading-validation.yml` run.
 
 ### Phase 3 — Aug 2 → Aug 16
 - [x] DMs (text/image/video) + live notifications (SSE) for DMs, votes/comments, and the forum
       feed itself — the feed and an open DM thread both update live over SSE with no manual
       refresh, per the guidelines' explicit technical note.
-- [ ] LLM job queue: worker pool, fill-time heuristic/scheduling, hazard triage & dedup feature.
-- [ ] (Stretch) Route explanation LLM feature.
+- [x] LLM job queue: worker pool, fill-time heuristic/scheduling, hazard triage & dedup feature — two physically separate worker processes (`llm-worker-fast`/`llm-worker-slow`), `app/llm/scheduling.py`'s duration estimate/queue choice, proven not to head-of-line-block by `test_llm_scheduling_stack.py`.
+- [x] (Stretch) Route explanation LLM feature — `explain_route`, `test_llm_route_explanation_stack.py`.
 - [x] CI/CD: test suite gating (`grading-validation.yml`, every push/PR) + auto-deploy to Azure
       on a green `master` (`deploy.yml`, now triggered automatically via `workflow_run` off
       `grading-validation`'s success, not just manual `workflow_dispatch`).
-- [ ] `ENABLE_TEST_ENDPOINTS` gating for LLM/queue test hooks.
+- [x] `ENABLE_TEST_ENDPOINTS` gating for LLM/queue test hooks — implemented as `settings.testing`, gating both the mocked LLM client path and test-only routing endpoints; proven hidden (404) through the real gateway by `test_deployment_gateway_stack.py`.
 
 ### Phase 4 — Aug 16 → Aug 23 (hardening + submission)
-- [ ] Stress tests (burst of concurrent route/forum requests, huge request volume to one endpoint).
+- [x] Stress tests (burst of concurrent route/forum requests, huge request volume to one endpoint) — `backend/tests/stress/locustfile.py`; a real run (12 users, 4/s spawn, 20s) produced 289 requests with 0 unexpected failures.
 - [x] Security tests (auth-gated endpoints reject unauthenticated calls; verify with real assertions, not `assertEqual(x, wrong_code)` placeholders) — `test_forum_security.py`/`_stack.py`, `test_llm_security_stack.py`, auth/forum/DM rate-limit tests, `test_deployment_gateway_stack.py`'s hidden-test-route and flood-throttle checks.
 - [x] Verify the whole stack boots first-try on the Azure VM / a clean machine — live site verified end-to-end over real HTTPS (signup, secure cookie, authenticated request), auto-deployed by `deploy.yml` on every green `master`.
 - [x] Write the final report: app explanation, feature-by-feature test description, risk assessment (availability, scalability, spam, security) — `Final_Report___.docx`.
