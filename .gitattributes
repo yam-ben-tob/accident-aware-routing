@@ -1,0 +1,7 @@
+# Shell scripts run inside Linux containers (often via a direct bind mount, not just a
+# Docker COPY) - a CRLF line ending from a Windows checkout breaks them there (e.g. busybox
+# sh treats `set -eu\r` as a bad option), even though the same script "works" on the Windows
+# host that produced it. Force LF regardless of the checking-out machine's core.autocrlf.
+*.sh text eol=lf
+Dockerfile* text eol=lf
+*.Dockerfile text eol=lf

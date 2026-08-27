@@ -39,6 +39,22 @@ def test_gateway_keeps_test_routes_hidden_and_enforces_request_bound() -> None:
     assert oversized.status_code == 413
 
 
+def test_nginx_throttles_a_rapid_request_burst_before_it_reaches_the_backend() -> None:
+    # frontend/nginx.conf's limit_req_zone allows 25r/s on /api/ with a burst of 50 served
+    # immediately (nodelay) before excess requests are rejected outright with 429 - this must
+    # hold in the real, compiled Nginx image, not just in the checked-in config file. Targeting
+    # an undefined /api/ path (rather than a real endpoint) isolates nginx's own throttling from
+    # any app-level Redis rate limiter: FastAPI's router can only ever answer 404 for a path with
+    # no matching route, so any 429 in the response set must have come from nginx itself.
+    statuses = [
+        httpx.get(f"{GATEWAY_URL}/api/this-route-does-not-exist-anywhere", timeout=5).status_code
+        for _ in range(120)
+    ]
+
+    assert 429 in statuses, f"expected at least one 429 among the burst, got {sorted(set(statuses))}"
+    assert set(statuses) <= {404, 429}, f"unexpected status among the burst: {sorted(set(statuses))}"
+
+
 def test_internal_readiness_reports_live_dependencies_and_worker_capacity() -> None:
     readiness = httpx.get(f"{API_URL}/health/ready", timeout=5)
     metrics = httpx.get(f"{API_URL}/health/metrics", timeout=5)

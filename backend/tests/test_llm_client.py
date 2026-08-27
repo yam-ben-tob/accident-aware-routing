@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 
 import httpx
@@ -206,6 +207,38 @@ def test_explain_route_rejects_a_response_missing_the_explanation_field(
 
     with pytest.raises(LlmError, match="invalid route explanation"):
         asyncio.run(explain_route({"final_cost": 1.0}, {}))
+
+
+# --- request construction: bound cost per call regardless of prompt/response size ---
+
+
+def test_call_gemini_sends_max_output_tokens_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured_bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_bodies.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json=_gemini_text_response({"hazard_type_suggested": "pothole", "severity": "low"}),
+            request=request,
+        )
+
+    real_async_client = httpx.AsyncClient
+
+    def fake_async_client(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(llm_client.httpx, "AsyncClient", fake_async_client)
+    monkeypatch.setattr(
+        llm_client,
+        "get_settings",
+        lambda: _settings(testing=False, gemini_api_key="real-key", gemini_max_output_tokens=777),
+    )
+
+    asyncio.run(classify_report("Deep pothole", "pothole", None))
+
+    assert captured_bodies[0]["generationConfig"]["maxOutputTokens"] == 777
 
 
 # --- security: GEMINI_API_KEY must never leak (mirrors test_forum_security_stack.py's

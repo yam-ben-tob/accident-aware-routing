@@ -894,3 +894,52 @@ services:
         condition: service_healthy
       geocoding-unavailable-api:
         condition: service_healthy
+
+  # Runs the real, unmodified scripts/backup_postgres.sh (same image/entrypoint pattern as
+  # compose.real.yaml's db-backup service) against the test Postgres. Seeds one fixture file
+  # already old enough to be pruned before handing off to the script, so the very first
+  # dump/prune pass (the script runs one immediately on startup, before its first sleep) proves
+  # both halves - a real dump lands in the volume, and an old one gets deleted - without waiting
+  # on the real 24h/14-day production defaults.
+  db-backup-test:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: road_risk_test
+      PGUSER: road_risk_test
+      PGPASSWORD: test-only-password
+      BACKUP_INTERVAL_SECONDS: "5"
+      BACKUP_RETENTION_DAYS: "14"
+    volumes:
+      - ./scripts/backup_postgres.sh:/backup_postgres.sh:ro
+      - db_backup_test:/backups
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /backups
+        echo "fake old backup fixture" > "/backups/$${PGDATABASE}_old_fixture.sql.gz"
+        touch -d "@$$(( $$(date +%s) - 2592000 ))" "/backups/$${PGDATABASE}_old_fixture.sql.gz"
+        exec /bin/sh /backup_postgres.sh
+    restart: "no"
+
+  db-backup-tests:
+    build: ./backend
+    command: ["pytest", "-q", "-m", "integration", "tests/test_db_backup_stack.py"]
+    environment:
+      PGDATABASE: road_risk_test
+      BACKUP_DIR: /backups
+      RUN_DB_BACKUP_INTEGRATION: "true"
+    volumes:
+      - db_backup_test:/backups:ro
+    depends_on:
+      db-backup-test:
+        condition: service_started
+
+volumes:
+  db_backup_test:
