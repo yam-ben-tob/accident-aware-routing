@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -46,10 +47,19 @@ def test_nginx_throttles_a_rapid_request_burst_before_it_reaches_the_backend() -
     # an undefined /api/ path (rather than a real endpoint) isolates nginx's own throttling from
     # any app-level Redis rate limiter: FastAPI's router can only ever answer 404 for a path with
     # no matching route, so any 429 in the response set must have come from nginx itself.
-    statuses = [
-        httpx.get(f"{GATEWAY_URL}/api/this-route-does-not-exist-anywhere", timeout=5).status_code
-        for _ in range(120)
-    ]
+    #
+    # Must be genuinely concurrent, not a sequential loop: limit_req is a time-based leaky
+    # bucket, not a request counter, so a sequential loop's effective rate depends entirely on
+    # how fast this machine happens to complete each round trip - fast enough locally to trip
+    # the burst, but slow enough on a loaded CI runner that the bucket keeps draining between
+    # requests and the limit is never actually exceeded (this genuinely happened: passed here,
+    # then failed in CI with every response a plain 404). Firing many requests at once removes
+    # that dependency on machine speed entirely.
+    def fetch(_: int) -> int:
+        return httpx.get(f"{GATEWAY_URL}/api/this-route-does-not-exist-anywhere", timeout=5).status_code
+
+    with ThreadPoolExecutor(max_workers=60) as executor:
+        statuses = list(executor.map(fetch, range(200)))
 
     assert 429 in statuses, f"expected at least one 429 among the burst, got {sorted(set(statuses))}"
     assert set(statuses) <= {404, 429}, f"unexpected status among the burst: {sorted(set(statuses))}"
