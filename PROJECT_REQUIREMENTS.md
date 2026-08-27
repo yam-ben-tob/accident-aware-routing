@@ -5,7 +5,7 @@
 **Foundation repo (data/mapping pipeline, reused as an input — not the project repo):** [github.com/RotemBorenstein/Context-Aware-Safe-Routing-Engine](https://github.com/RotemBorenstein/Context-Aware-Safe-Routing-Engine)
 **Project repo:** [github.com/NetaSilam/Context_aware_routing_engine](https://github.com/NetaSilam/Context_aware_routing_engine) (scaffolded — compose.yaml, seed-loading Postgres/PostGIS, minimal FastAPI backend)
 **Presentation:** 2026-07-16 (10 days out) — needs a demo-able MVP
-**Final submission:** 2026-08-23
+**Final submission:** 2026-08-30 (extended from the original 2026-08-23)
 
 This document consolidates `Proj_Guidelines.pdf`, our `Project_Proposal.pdf`, and the TA
 feedback in `feedback.md` into one working spec, resolves the open feedback items, and
@@ -456,7 +456,7 @@ without manual refresh — WebSocket or SSE from the web gateway.
 
 ---
 
-## 7. TODO list (phased, given the 2026-07-16 presentation and 2026-08-23 deadline)
+## 7. TODO list (phased, given the 2026-07-16 presentation and the original 2026-08-23 deadline, since extended to 2026-08-30)
 
 ### Phase 0 — Now → Jul 9 (stand up the new repo, port the foundation, close gaps)
 - [x] Accident dataset acquired, cleaned, and geocoded (`foundation_data` + `accident_attribution`, in the foundation repo) — this resolves §6.1's blocking concern. **Correction:** actual seeded row count is **49,941** accidents, not ~30,000 as stated in the proposal — update the report to cite the real number.
@@ -502,10 +502,10 @@ without manual refresh — WebSocket or SSE from the web gateway.
       `grading-validation`'s success, not just manual `workflow_dispatch`).
 - [x] `ENABLE_TEST_ENDPOINTS` gating for LLM/queue test hooks — implemented as `settings.testing`, gating both the mocked LLM client path and test-only routing endpoints; proven hidden (404) through the real gateway by `test_deployment_gateway_stack.py`.
 
-### Phase 4 — Aug 16 → Aug 23 (hardening + submission)
+### Phase 4 — Aug 16 → Aug 30 (hardening + submission; extended from the original Aug 23)
 - [x] Stress tests (burst of concurrent route/forum requests, huge request volume to one endpoint) — `backend/tests/stress/locustfile.py`; a real run (12 users, 4/s spawn, 20s) produced 289 requests with 0 unexpected failures.
 - [x] Security tests (auth-gated endpoints reject unauthenticated calls; verify with real assertions, not `assertEqual(x, wrong_code)` placeholders) — `test_forum_security.py`/`_stack.py`, `test_llm_security_stack.py`, auth/forum/DM rate-limit tests, `test_deployment_gateway_stack.py`'s hidden-test-route and flood-throttle checks.
 - [x] Verify the whole stack boots first-try on the Azure VM / a clean machine — live site verified end-to-end over real HTTPS (signup, secure cookie, authenticated request), auto-deployed by `deploy.yml` on every green `master`.
 - [x] Write the final report: app explanation, feature-by-feature test description, risk assessment (availability, scalability, spam, security) — `Final_Report___.docx`.
-- [ ] Record the demo video.
+- [x] Record the demo video (filmed by Rotem).
 - [ ] Buffer for whatever breaks — do not start this phase in the last 3 days.
