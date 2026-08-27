@@ -503,8 +503,8 @@ without manual refresh — WebSocket or SSE from the web gateway.
 
 ### Phase 4 — Aug 16 → Aug 23 (hardening + submission)
 - [ ] Stress tests (burst of concurrent route/forum requests, huge request volume to one endpoint).
-- [ ] Security tests (auth-gated endpoints reject unauthenticated calls; verify with real assertions, not `assertEqual(x, wrong_code)` placeholders).
-- [ ] Verify the whole stack boots first-try on the Azure VM / a clean machine.
-- [ ] Write the final report: app explanation, feature-by-feature test description, risk assessment (availability, scalability, spam, security).
+- [x] Security tests (auth-gated endpoints reject unauthenticated calls; verify with real assertions, not `assertEqual(x, wrong_code)` placeholders) — `test_forum_security.py`/`_stack.py`, `test_llm_security_stack.py`, auth/forum/DM rate-limit tests, `test_deployment_gateway_stack.py`'s hidden-test-route and flood-throttle checks.
+- [x] Verify the whole stack boots first-try on the Azure VM / a clean machine — live site verified end-to-end over real HTTPS (signup, secure cookie, authenticated request), auto-deployed by `deploy.yml` on every green `master`.
+- [x] Write the final report: app explanation, feature-by-feature test description, risk assessment (availability, scalability, spam, security) — `Final_Report___.docx`.
 - [ ] Record the demo video.
 - [ ] Buffer for whatever breaks — do not start this phase in the last 3 days.

@@ -7,7 +7,12 @@ on:
 jobs:
   validation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The full suite (25+ Compose test services run sequentially, each a fresh
+    # build+up+run+teardown cycle) has grown past 30 minutes on GitHub's shared runners as
+    # more categories were added over time - the run that hit this was killed by the timeout,
+    # not a real test failure ("Error: The operation was canceled" at ~30m23s). Generous
+    # headroom rather than a tightly-tuned number, since runner speed varies run to run.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Run isolated grading validation

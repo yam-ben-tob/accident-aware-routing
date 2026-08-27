@@ -51,6 +51,7 @@ Startup is deliberately split into stages:
 | `PROJECT_REQUIREMENTS.md` | Original consolidated requirements, decisions, and TODO history | You need the course context or original scope |
 | `compose.yaml` | Development/deployment service topology | You need to understand containers or startup order |
 | `compose.test.yaml` | Test overrides, fake upstreams, and isolated test services | You need to run integration, E2E, or stress tests |
+| `compose.real.yaml` | Production-only overlay: Caddy (real HTTPS) in front of the frontend, and a scheduled Postgres backup service | You need to understand the live Azure deployment specifically |
 | `data/` | Prepared foundation artifacts loaded into PostGIS | You need to understand source data or risk inputs |
 | `backend/` | FastAPI API, database lifecycle, worker code, and tests | You are changing server behavior |
 | `frontend/` | React/TypeScript application, Nginx gateway, browser tests | You are changing UI or client API calls |
@@ -84,7 +85,10 @@ Startup is deliberately split into stages:
 - `backend/app/geocoding/` implements the optional address-to-coordinate API and its upstream
   client. The production configuration points to Nominatim; tests use `backend/tests/fake_geocoder`.
 - `backend/app/data_routes.py` serves the canonical-network and accident-attribution explorer
-  APIs. These queries are adapted to the artifacts actually present under `data/`.
+  APIs. These queries are adapted to the artifacts actually present under `data/`. Every query
+  is wrapped in `try/except SQLAlchemyError`, returning `503` + `Retry-After` instead of an
+  unhandled `500` on a genuine database error — proven with a mocked broken engine in
+  `backend/tests/test_data_routes.py`, not just by code inspection.
 - `backend/app/routing/route_jobs.py` defines route-job request/response models and endpoints for
   creation, polling, history, reopen, run-again, and deletion. `RouteJobStatus` (GET/history-entry)
   and `RouteHistorySummary` (history list) both carry a nullable `llm_explanation: str | None`,
@@ -310,7 +314,19 @@ Startup is deliberately split into stages:
   post detail views, so an optimistic vote click never needs a full refetch.
 - `frontend/src/types/` contains shared TypeScript response/domain types.
 - `frontend/nginx.conf` serves the compiled app and proxies `/api` to FastAPI. Only this gateway
-  publishes a host port in the normal Compose deployment.
+  publishes a host port in the normal Compose deployment. It also throttles a request flood
+  before it ever reaches the API: a server-wide `limit_conn` (40 concurrent connections per IP,
+  covering static assets too) and a `/api/`-scoped `limit_req` (25 req/s, burst 50, `nodelay` so
+  it only ever rejects with `429` rather than adding latency) — this is a second, independent
+  layer in front of `abuse_protection.py`'s per-action Redis limiter, not a replacement for it.
+  Proven against the real compiled image (not just the checked-in config) by
+  `test_deployment_gateway_stack.py`'s flood-burst test.
+- `scripts/backup_postgres.sh`, run by `compose.real.yaml`'s production-only `db-backup`
+  service, periodically `pg_dump`s the live database to its own separate volume (so damage to
+  the live `postgres_data` volume can't also destroy its backups) and prunes dumps older than a
+  configurable retention window. Proven end-to-end — a real dump containing genuine schema
+  content, and an artificially old fixture file actually getting pruned — by the disposable
+  `db-backup-test`/`db-backup-tests` Compose services and `test_db_backup_stack.py`.
 
 ## Data and OSRM map
 
@@ -430,6 +446,19 @@ Startup is deliberately split into stages:
   `forum-abuse-tests`) in sequence.
   A dedicated `GRADING_VALIDATION.md` evidence report does not currently exist in `docs/` — see
   `docs/DOCUMENTATION_GUIDE.md`'s "Known documentation drift" section before assuming otherwise.
+- `backend/tests/test_data_routes.py` (unit, mocked broken engine) and
+  `test_deployment_gateway_stack.py`'s flood-burst test (integration, real Nginx image) close the
+  gap between a risk-assessment fix existing in code and it being genuinely proven: the former
+  for `data_routes.py`'s `503`-on-DB-error handling, the latter for nginx's `limit_req`/
+  `limit_conn`. `test_llm_client.py` gained a request-construction test proving
+  `maxOutputTokens` is actually sent to Gemini, not just configured. `test_db_backup_stack.py`
+  (new, `db-backup-tests`) is the first test in this repo to exercise a raw shell script rather
+  than an HTTP endpoint. Writing it surfaced a real, previously-invisible bug: every checked-in
+  `.sh`/`Dockerfile` had CRLF line endings on a Windows checkout (no `.gitattributes` forced
+  LF), which only breaks Alpine's `sh` when the script is bind-mounted into a container rather
+  than `COPY`'d into an image at build time — the case every prior `.sh` file happened to be in,
+  so nothing had ever exercised it before this test. Fixed with a root `.gitattributes`
+  (`*.sh`/`Dockerfile*` forced to `eol=lf`) rather than only fixing this one file.
 
 ## Where to make common changes
 
@@ -443,6 +472,7 @@ Startup is deliberately split into stages:
 | Change database schema | Add an Alembic migration under `backend/alembic/versions/` and update initialization/tests |
 | Change route candidate graph | `osrm/`, Compose OSRM service, compatibility manifest, OSRM tests |
 | Change explorer data | `backend/app/data_routes.py`, frontend explorer API/types/pages, fixture/data docs |
+| Change nginx-level throttling or the DB backup schedule | `frontend/nginx.conf` (`limit_req`/`limit_conn`), `scripts/backup_postgres.sh` + `compose.real.yaml`'s `db-backup` service — test via `test_deployment_gateway_stack.py` / `db-backup-tests` (`test_db_backup_stack.py`) respectively, both production-only concerns |
 | Change the forum (posts/comments/votes/media) | `backend/app/forum/routes.py`, `backend/app/forum/media_storage.py` for uploads, an Alembic migration, `frontend/src/pages/ForumPage.tsx` and `components/forum/`, `docs/FORUM_FEATURE_PRD.md`/`forum-feature-tickets.md` for design intent and remaining scope |
 | Change direct messaging | `backend/app/messaging/routes.py` (reuses `backend/app/forum/media_storage.py`), `frontend/src/pages/MessagesPage.tsx` and `components/messages/`, `docs/FORUM_FEATURE_PRD.md`/`forum-feature-tickets.md` |
 | Change live notifications | `backend/app/notifications/service.py` (create/publish) and `routes.py` (list/read/SSE stream), the `create_notification` call sites in `forum/routes.py` and `messaging/routes.py`, `frontend/src/components/notifications/NotificationIndicator.tsx` |

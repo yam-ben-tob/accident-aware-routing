@@ -497,6 +497,15 @@ crash and not a guarantee of the globally safest possible route.
     submission and reuses it for transport retries. PostgreSQL enforces uniqueness per user.
     Re-running a historical route intentionally uses a new key and creates a new job.
 
+    **Client-side guard, hardened.** `PlanRoutePage.tsx`'s original double-click guard checked
+    `routeStatus`, a React state value — two click events dispatched before the "submitting"
+    state update commits both still read the pre-click value, so a genuinely fast double-click
+    could still fire twice (the idempotency key above still made that safe at the database
+    level, but it wastes a request and a worker slot). Replaced with a `useRef` lock, which
+    updates synchronously and closes that race; a regression test fires two `fireEvent.click`s
+    back-to-back (no `await` in between, reproducing the exact timing a real fast click
+    produces) and asserts exactly one `POST /api/route-jobs`.
+
 52. **Public route-job API.** `POST /api/route-jobs` returns `202` and a job ID. One owned
     `GET /api/route-jobs/{job_id}` returns the current state and includes the full result on
     completion. Polling stops at completed or failed, so the large result is transferred once.

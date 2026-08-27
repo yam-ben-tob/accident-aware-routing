@@ -266,13 +266,18 @@ retrieval; 4. Deliver direct messaging.
 - [x] `enforce_action_rate_limit` (shared by every action above) already sets `Retry-After` on
       every `429`.
 - [x] Redis unavailability makes forum/DM writes fail closed with a controlled `503`; read-only
-      feed/history endpoints remain available from PostgreSQL where safe. This required no new
-      code: every forum/DM write handler already calls `enforce_action_rate_limit` (which raises
-      `503` with `Retry-After: 5` on `RedisError`, see `abuse_protection.py`) before touching the
-      database, and every forum/DM read handler (`list_posts`, `get_post`, `list_comments`,
-      `get_conversation`, `list_conversations`, `/me/dashboard`) never calls it at all — reads are
-      pure PostgreSQL + JWT-cookie auth, no Redis dependency. Proven, not assumed: see the new
-      integration tests below.
+      feed/history endpoints remain available from PostgreSQL where safe. Originally true because
+      reads called `enforce_action_rate_limit` at all; a later pass added rate limits to
+      previously-unbounded reads too (`list_posts`, `list_posts_nearby`, `get_post`,
+      `list_comments`, `/me/dashboard`, `get_media`, `get_conversation`, `list_conversations`,
+      `/auth/me`, `/route-history` — new `forum-read`/`dm-read`/`account-read`/
+      `route-history-read` actions), which briefly regressed this: the read call sites reused
+      the same fail-**closed** default as mutations, so a Redis outage started 503'ing reads too.
+      Fixed with a `fail_open: bool = False` parameter on `enforce_action_rate_limit`, set `True`
+      at every read call site (reads are bounded/cheap already — pagination caps, owner-scoped
+      queries — so an infra blip shouldn't take them down) while every mutation and
+      `forum-stream-connect` (a long-lived connection, not a bounded read) keep the fail-closed
+      default. Proven, not assumed: see the new integration tests below.
 - [x] Numeric limits are validated configuration: every forum/DM rate limit is a `Settings` field
       in `config.py` with `ge`/`le` bounds plus a `model_validator` asserting the per-user limit
       never exceeds the per-IP limit, not a constant scattered through endpoint code.
