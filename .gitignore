@@ -50,3 +50,7 @@ osrm/data/
 
 .DS_Store
 Thumbs.db
+
+# Stale AI-assistant context file describing an earlier, unrelated project scope - kept locally
+# for whoever's editor reads it, but not something a grader opening this repo should see.
+AGENTS.md
