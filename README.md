@@ -6,8 +6,10 @@ drivers live with turn-by-turn navigation and automatic rerouting, and lets the 
 report and discuss road hazards in a moderated forum - all personalized to each driver's
 profile. 
 
-**Live deployment:** https://sweng-group-14.eastus.cloudapp.azure.com/ (the Azure VM must be
-powered on; see [Deploying to Azure](#deploying-to-azure) below).
+**Deployment:** originally hosted at `sweng-group-14.eastus.cloudapp.azure.com`, a university
+course VM that is no longer running (see [Deploying to Azure](#deploying-to-azure) below).
+
+<!-- Demo video: drag the video file here in GitHub's README editor. -->
 
 ## Features
 
@@ -124,21 +126,6 @@ certificate for the VM's domain) and forwards plaintext to Nginx over the intern
 network, so the auth cookie can be marked `Secure` in production. Local dev and the test stack
 use `compose.yaml` alone and stay plain HTTP.
 
-Deployment is automatic: every push to `master` that passes `grading-validation` triggers the
-**deploy** workflow. It can also be run by hand from the **Actions** tab
-(`workflow_dispatch`) to redeploy the current `master` without a new push. Either way it:
-
-1. Requires the VM to be powered on (Azure Portal) - the workflow does not start it.
-2. Pulls the selected branch onto the VM, rebuilds and restarts the stack, and fails the run if
-   the site or its `/api` proxy doesn't come back healthy within about three minutes.
-
-**One-time prerequisite:** the VM's Azure Network Security Group must allow inbound TCP 443 (80
-is needed too, for the ACME HTTP-01 challenge Caddy uses to obtain the certificate) - without
-it, Caddy can never reach Let's Encrypt and the health check above will fail.
-
-The workflow (`.github/workflows/deploy.yml`) authenticates over SSH with a dedicated,
-read-only-scoped deploy key (distinct from any collaborator's personal key) and reconstructs
-`.env.real` from GitHub repository secrets on each run, so the VM's production configuration
-has a source of truth outside the VM itself. Docker Compose's `restart: unless-stopped` policy
-brings the whole stack back automatically after a VM reboot — no manual steps needed beyond
-powering the VM back on.
+During the course, every push to `master` that passed `grading-validation` was deployed to the
+VM automatically by a GitHub Actions workflow, which then checked that the site and its `/api`
+proxy came back healthy. That workflow is not part of this copy, since the VM is gone.
