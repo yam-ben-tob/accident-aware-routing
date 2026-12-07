@@ -3,7 +3,6 @@
 **Course:** Software Engineering for ML (Spring 2026)
 **Team:** Neta Silam, Rotem Borenstein, Yam Ben Tov
 **Foundation repo (data/mapping pipeline, reused as an input — not the project repo):** [github.com/RotemBorenstein/Context-Aware-Safe-Routing-Engine](https://github.com/RotemBorenstein/Context-Aware-Safe-Routing-Engine)
-**Project repo:** [github.com/NetaSilam/Context_aware_routing_engine](https://github.com/NetaSilam/Context_aware_routing_engine) (scaffolded — compose.yaml, seed-loading Postgres/PostGIS, minimal FastAPI backend)
 **Presentation:** 2026-07-16 (10 days out) — needs a demo-able MVP
 **Final submission:** 2026-08-30 (extended from the original 2026-08-23)
 
@@ -460,7 +459,7 @@ without manual refresh — WebSocket or SSE from the web gateway.
 
 ### Phase 0 — Now → Jul 9 (stand up the new repo, port the foundation, close gaps)
 - [x] Accident dataset acquired, cleaned, and geocoded (`foundation_data` + `accident_attribution`, in the foundation repo) — this resolves §6.1's blocking concern. **Correction:** actual seeded row count is **49,941** accidents, not ~30,000 as stated in the proposal — update the report to cite the real number.
-- [x] Create the new project repository (private): [NetaSilam/Context_aware_routing_engine](https://github.com/NetaSilam/Context_aware_routing_engine).
+- [x] Create the new project repository.
 - [x] Local scaffold pushed: `compose.yaml` (postgis + web), `db/init/01-load-seed.sh` (auto-restores a seed dump via `docker-entrypoint-initdb.d` if present, no-ops otherwise), `db/seed/README.md`, minimal FastAPI backend (`/health`, `/health/db`), `.env.example`, `.gitignore`, root `README.md`.
 - [x] §0.1 step 1: `data/` parquet/geoparquet exports added; real mode loads the four canonical-network and accident-attribution artifacts into PostGIS through the one-shot initializer, verifies the manifest checksum and row counts, and refreshes the immutable risk version. The committed national refresh evidence records 49,941 accidents, 362,922 corridors, 49,646 attributed accidents, and 2020–2024. The loader is idempotent and JSON-encodes nested summary fields before insert.
 - [x] Closed the `canonical_corridor_display`/`canonical_roads` gap from §0.1 by adapting rather than waiting for the missing tables: `backend/app/data_routes.py` now serves `/api/canonical-network/corridors` (bbox list), `/corridors/{id}` (detail + official segment links), `/api/accident-attribution/accidents` (bbox list), and `/accidents-attribution/summary` — all querying real seeded data, verified live (real Tel-Aviv-area corridors/accidents returned, Hebrew street names intact). Not ported: `canonical_network`'s `/summary` (needs the missing audit tables) and all of `traffic_coverage` (no data for it in this export).
